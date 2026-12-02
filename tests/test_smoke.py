@@ -91,3 +91,18 @@ def test_edit_helpers():
     X = np.random.RandomState(0).randn(1000, 3)
     b = match_rate(X, coef, 0.3)
     assert abs(((X @ coef + b) > 0).mean() - 0.3) < 0.01
+
+
+def test_countnb_equalize_and_policies():
+    from src.models import CountNB
+    _, X, y = load_german()
+    Z, t = X.values, (y == 1).astype(int).values
+    nb = CountNB().fit(Z[:200], t[:200])
+    feats = [0, 1, 2]
+    assert np.abs(nb.weights[feats]).max() > 0.05                     # there is something to edit
+    nb.equalize(feats)
+    assert np.abs(nb.weights[feats]).max() < 0.02                     # edited weights are about 0
+    fixed, resc = CountNB().fit(Z[:200], t[:200]).equalize(feats), CountNB().fit(Z[:200], t[:200]).equalize(feats)
+    fixed.add_data(Z[200:900], t[200:900], policy="fixed")
+    resc.add_data(Z[200:900], t[200:900], policy="rescale_edited")
+    assert np.abs(resc.weights[feats]).max() < np.abs(fixed.weights[feats]).max()   # rescaling keeps the edit

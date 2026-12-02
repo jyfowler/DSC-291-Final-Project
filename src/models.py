@@ -17,26 +17,46 @@ class CountNB:
         self.F = np.vstack([Z[y == c].sum(axis=0) for c in (0, 1)])  # real counts, shape (2, N)
         self.p = np.full_like(self.F, self.alpha)                      # virtual counts
         self.n_docs = np.array([(y == c).sum() for c in (0, 1)], float)
+        self.edited = []   # features whose virtual counts the user has edited
         return self
 
     def add_data(self, Z, y, policy="fixed"):
-        """Add labeled rows. policy='fixed' keeps p as is; 'rescale' keeps the ratio of
-        sum(p) to sum(F) per class constant (our reading of Paper 9's rescaling rule)."""
+        """Add labeled rows.
+        policy='fixed'          keeps p as is.
+        policy='rescale'        scales ALL p so the ratio of sum(p) to sum(F) per class stays constant
+                                (our reading of Paper 9's rescaling rule).
+        policy='rescale_edited' scales only the edited features' p by the same factor."""
         Z, y = np.asarray(Z, float), np.asarray(y)
         old_total = self.F.sum(axis=1)
         for c in (0, 1):
             self.F[c] += Z[y == c].sum(axis=0)
             self.n_docs[c] += (y == c).sum()
+        factor = (self.F.sum(axis=1) / np.maximum(old_total, 1e-12))[:, None]
         if policy == "rescale":
-            new_total = self.F.sum(axis=1)
-            self.p *= (new_total / np.maximum(old_total, 1e-12))[:, None]
+            self.p *= factor
+        elif policy == "rescale_edited":
+            if self.edited:
+                self.p[:, self.edited] *= factor
         elif policy != "fixed":
-            raise ValueError("policy must be 'fixed' or 'rescale'")
+            raise ValueError("policy must be 'fixed', 'rescale' or 'rescale_edited'")
         return self
 
     def edit(self, feature, cls, new_p):
         """The simulated user's edit: set the virtual count of one feature in one class."""
         self.p[cls, feature] = new_p
+        return self
+
+    def equalize(self, features, iters=50):
+        """The simulated user's edit (as in EluciDebug's Important words bars): make a feature equally
+        likely in both classes by raising the virtual count of the class where it is rarer.
+        Its weight then becomes about 0. Records the features as edited."""
+        features = list(features)
+        for _ in range(iters):
+            tot = self.p + self.F
+            S = tot.sum(axis=1)
+            target = (tot / S[:, None])[:, features].max(axis=0)        # higher of the two probabilities
+            self.p[:, features] = np.maximum(target[None, :] * S[:, None] - self.F[:, features], 0.0)
+        self.edited = sorted(set(self.edited) | set(features))
         return self
 
     def _log_prob(self):
