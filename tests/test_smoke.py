@@ -30,3 +30,28 @@ def test_naive_bayes_is_linear():
     b = nb.class_log_prior_[1] - nb.class_log_prior_[0]
     ref = nb.predict_log_proba(Z)[:, 1] - nb.predict_log_proba(Z)[:, 0]
     assert np.abs(ref - (Z @ w + b)).max() < 1e-9
+
+
+def test_countnb_matches_sklearn_and_edit_is_local():
+    from src.models import CountNB
+    _, X, y = load_german()
+    Z, t = X.clip(lower=0).values, (y == 1).astype(int).values
+    nb = CountNB(alpha=1.0).fit(Z, t)
+    ref = MultinomialNB(alpha=1.0).fit(Z, t)
+    ref_score = ref.predict_log_proba(Z)[:, 1] - ref.predict_log_proba(Z)[:, 0]
+    assert np.abs(nb.decision_function(Z) - ref_score).max() < 1e-9
+    class0_before = nb._log_prob()[0].copy()
+    w_before = nb.weights[0]
+    nb.edit(feature=0, cls=1, new_p=50.0)
+    assert np.allclose(nb._log_prob()[0], class0_before)   # class 0 untouched
+    assert nb.weights[0] > w_before                         # more virtual evidence for class 1
+
+
+def test_countnb_rescale_keeps_p_to_F_ratio():
+    from src.models import CountNB
+    _, X, y = load_german()
+    Z, t = X.clip(lower=0).values, (y == 1).astype(int).values
+    nb = CountNB().fit(Z[:300], t[:300]).edit(0, 1, 20.0)
+    r0 = nb.p.sum(axis=1) / nb.F.sum(axis=1)
+    nb.add_data(Z[300:600], t[300:600], policy="rescale")
+    assert np.allclose(nb.p.sum(axis=1) / nb.F.sum(axis=1), r0)
