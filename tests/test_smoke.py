@@ -65,3 +65,18 @@ def test_explain_overlap_runs():
     t = overlap_table(X, A, clf.coef_[0], clf.intercept_[0], k=3, n=5)
     assert len(t) > 0
     assert t["overlap"].between(0, 1).all()
+
+
+def test_flipsets_never_change_immutable_features():
+    import numpy as np
+    from src.audit import IMMUTABLE
+    from src.explain import min_cost_flipset_features
+    df, X, y = load_german()
+    clf = LogisticRegression(C=0.1, max_iter=5000).fit(X, y)
+    coef, b = clf.coef_[0], clf.intercept_[0]
+    A = german_action_set(df, X)
+    A.set_alignment(coefficients=coef)
+    imm = {i for i, c in enumerate(X.columns) if c in IMMUTABLE}
+    for i in np.flatnonzero(X.values @ coef + b <= 0)[:10]:
+        flip = min_cost_flipset_features(X.values[i], A, coef, b)
+        assert flip is None or not (flip & imm)

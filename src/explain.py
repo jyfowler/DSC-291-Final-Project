@@ -28,14 +28,15 @@ def min_cost_flipset_features(x, A, coef, intercept):
     return set(int(i) for i in fs.df["feature_idx"].iloc[0])
 
 
-def overlap_table(X, A, coef, intercept, k=3, n=50, seed=0, center=False):
+def overlap_table(X, A, coef, intercept, k=3, n=50, seed=0, center=False, immutable=IMMUTABLE):
     """For up to n denied people: share of flipset features found in the explanation's
     top-k, the same share for a random k-subset (chance baseline), and whether the
     top-k contains any actionable feature."""
     A.set_alignment(coefficients=coef)
-    actionable = set(i for i, c in enumerate(X.columns) if c not in IMMUTABLE)
+    actionable = set(i for i, c in enumerate(X.columns) if c not in immutable)
     rng = np.random.RandomState(seed)
-    denied = np.flatnonzero(X.values @ coef + intercept <= 0)[:n]
+    denied = np.flatnonzero(X.values @ coef + intercept <= 0)
+    denied = np.sort(rng.choice(denied, size=min(n, len(denied)), replace=False))
     rows = []
     for i in denied:
         x = X.values[i]

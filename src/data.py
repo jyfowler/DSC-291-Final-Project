@@ -34,3 +34,29 @@ def load_german():
     y = df["GoodCustomer"]
     X = df.drop(columns=["GoodCustomer", "PurposeOfLoan", "Gender", "OtherLoansAtStore"])
     return df, X, y
+
+
+def load_givemecredit():
+    """Return (X, y) for givemecredit. y is 1 = no serious delinquency (approve), 0 = delinquent."""
+    raw = pd.read_csv(DATA_DIR / "givemecredit" / "cs-training.csv", index_col=0)
+    y = 1 - raw["SeriousDlqin2yrs"].reset_index(drop=True)
+    X = raw.drop(columns="SeriousDlqin2yrs").fillna(0).reset_index(drop=True)
+    return X, y
+
+
+def thermometer(X, cols, n_bins=4):
+    """Binary 'x >= threshold' columns (quantile thresholds) for the given columns; other columns
+    are kept as they are. Returns (X_encoded, source) where source[new_col] = original column.
+    Naive Bayes needs count-like features, and this keeps 'higher value' meaningful."""
+    out, source = {}, {}
+    for c in X.columns:
+        if c not in cols:
+            out[c], source[c] = X[c], c
+            continue
+        thr = np.unique(np.quantile(X[c], np.linspace(0, 1, n_bins + 1)[1:-1]))
+        for t in thr:
+            if X[c].min() >= t:        # always true: a constant column carries no information
+                continue
+            name = "%s>=%g" % (c, t)
+            out[name], source[name] = (X[c] >= t).astype(int), c
+    return pd.DataFrame(out), source
