@@ -80,3 +80,14 @@ def test_flipsets_never_change_immutable_features():
     for i in np.flatnonzero(X.values @ coef + b <= 0)[:10]:
         flip = min_cost_flipset_features(X.values[i], A, coef, b)
         assert flip is None or not (flip & imm)
+
+
+def test_edit_helpers():
+    import numpy as np
+    from src.edits import edit_immutable, match_rate
+    coef = np.array([1.0, -2.0, 3.0])
+    assert np.allclose(edit_immutable(coef, [0, 2], 0.5), [0.5, -2.0, 1.5])
+    assert np.allclose(coef, [1.0, -2.0, 3.0])                       # original untouched
+    X = np.random.RandomState(0).randn(1000, 3)
+    b = match_rate(X, coef, 0.3)
+    assert abs(((X @ coef + b) > 0).mean() - 0.3) < 0.01
