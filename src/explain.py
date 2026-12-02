@@ -1,0 +1,52 @@
+"""H-A1: Paper 9-style explanations vs. a person's minimal-cost flipset.
+
+Explanation = the k features with the largest absolute contribution w_n * x_n to the
+score (Paper 9's Why explanation sizes each word by its evidence for a class).
+Flipset features = the features changed in the person's minimum-cost flipset.
+"""
+import numpy as np
+
+from src.data import load_german  # noqa: F401  (also sets up the recourse import path)
+import recourse as rs
+
+
+def top_k_features(x, coef, k=3):
+    """Indices of the k features with the largest |w_n * x_n| for this person."""
+    contrib = np.abs(np.asarray(coef) * np.asarray(x))
+    return set(np.argsort(-contrib)[:k].tolist())
+
+
+def min_cost_flipset_features(x, A, coef, intercept):
+    """Feature indices changed in the minimum-cost flipset, or None if no recourse."""
+    fs = rs.Flipset(x=x, action_set=A, coefficients=coef, intercept=intercept)
+    fs.populate(total_items=1, enumeration_type="distinct_subsets")
+    if len(fs.items) == 0:
+        return None
+    return set(int(i) for i in fs.df["feature_idx"].iloc[0])
+
+
+def overlap_table(X, A, coef, intercept, k=3, n=50, seed=0):
+    """For up to n denied people: share of flipset features found in the explanation's
+    top-k, the same share for a random k-subset (chance baseline), and whether the
+    top-k contains any actionable feature."""
+    A.set_alignment(coefficients=coef)
+    actionable = set(int(i) for i in np.flatnonzero([A[c].actionable for c in X.columns]))
+    rng = np.random.RandomState(seed)
+    denied = np.flatnonzero(X.values @ coef + intercept <= 0)[:n]
+    rows = []
+    for i in denied:
+        x = X.values[i]
+        flip = min_cost_flipset_features(x, A, coef, intercept)
+        if not flip:
+            continue
+        top = top_k_features(x, coef, k)
+        rand = set(rng.choice(X.shape[1], size=k, replace=False).tolist())
+        rows.append({
+            "person": int(i),
+            "flip_size": len(flip),
+            "overlap": len(flip & top) / len(flip),
+            "overlap_random": len(flip & rand) / len(flip),
+            "top_has_actionable": bool(top & actionable),
+        })
+    import pandas as pd
+    return pd.DataFrame(rows)

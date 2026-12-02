@@ -55,3 +55,13 @@ def test_countnb_rescale_keeps_p_to_F_ratio():
     r0 = nb.p.sum(axis=1) / nb.F.sum(axis=1)
     nb.add_data(Z[300:600], t[300:600], policy="rescale")
     assert np.allclose(nb.p.sum(axis=1) / nb.F.sum(axis=1), r0)
+
+
+def test_explain_overlap_runs():
+    from src.explain import overlap_table
+    df, X, y = load_german()
+    clf = LogisticRegression(C=0.1, max_iter=5000).fit(X, y)
+    A = german_action_set(df, X)
+    t = overlap_table(X, A, clf.coef_[0], clf.intercept_[0], k=3, n=5)
+    assert len(t) > 0
+    assert t["overlap"].between(0, 1).all()

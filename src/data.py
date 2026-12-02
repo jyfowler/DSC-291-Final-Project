@@ -15,6 +15,16 @@ if str(RECOURSE_DIR) not in sys.path:
 
 import pandas as pd  # noqa: E402
 
+# Compatibility shim: the recourse package's Flipset calls DataFrame.append, removed in pandas 2.
+if not hasattr(pd.DataFrame, "append"):
+    def _append(self, other, ignore_index=False, sort=False):
+        if isinstance(other, list):
+            other = pd.DataFrame(other)
+        elif isinstance(other, (dict, pd.Series)):
+            other = pd.DataFrame([other])
+        return pd.concat([self, other], ignore_index=ignore_index, sort=sort)
+    pd.DataFrame.append = _append
+
 DATA_DIR = RECOURSE_DIR / "examples" / "paper" / "data"
 
 
