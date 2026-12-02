@@ -8,11 +8,14 @@ import numpy as np
 
 from src.data import load_german  # noqa: F401  (also sets up the recourse import path)
 import recourse as rs
+from src.audit import IMMUTABLE
 
 
-def top_k_features(x, coef, k=3):
-    """Indices of the k features with the largest |w_n * x_n| for this person."""
-    contrib = np.abs(np.asarray(coef) * np.asarray(x))
+def top_k_features(x, coef, k=3, mean=None):
+    """Indices of the k features with the largest |w_n * x_n| for this person.
+    If mean is given, use |w_n * (x_n - mean_n)| so large-valued features do not dominate."""
+    x = np.asarray(x) if mean is None else np.asarray(x) - np.asarray(mean)
+    contrib = np.abs(np.asarray(coef) * x)
     return set(np.argsort(-contrib)[:k].tolist())
 
 
@@ -25,12 +28,12 @@ def min_cost_flipset_features(x, A, coef, intercept):
     return set(int(i) for i in fs.df["feature_idx"].iloc[0])
 
 
-def overlap_table(X, A, coef, intercept, k=3, n=50, seed=0):
+def overlap_table(X, A, coef, intercept, k=3, n=50, seed=0, center=False):
     """For up to n denied people: share of flipset features found in the explanation's
     top-k, the same share for a random k-subset (chance baseline), and whether the
     top-k contains any actionable feature."""
     A.set_alignment(coefficients=coef)
-    actionable = set(int(i) for i in np.flatnonzero([A[c].actionable for c in X.columns]))
+    actionable = set(i for i, c in enumerate(X.columns) if c not in IMMUTABLE)
     rng = np.random.RandomState(seed)
     denied = np.flatnonzero(X.values @ coef + intercept <= 0)[:n]
     rows = []
@@ -39,7 +42,7 @@ def overlap_table(X, A, coef, intercept, k=3, n=50, seed=0):
         flip = min_cost_flipset_features(x, A, coef, intercept)
         if not flip:
             continue
-        top = top_k_features(x, coef, k)
+        top = top_k_features(x, coef, k, mean=X.values.mean(axis=0) if center else None)
         rand = set(rng.choice(X.shape[1], size=k, replace=False).tolist())
         rows.append({
             "person": int(i),
@@ -47,6 +50,7 @@ def overlap_table(X, A, coef, intercept, k=3, n=50, seed=0):
             "overlap": len(flip & top) / len(flip),
             "overlap_random": len(flip & rand) / len(flip),
             "top_has_actionable": bool(top & actionable),
+            "top_immutable_share": len(top - actionable) / k,
         })
     import pandas as pd
     return pd.DataFrame(rows)
