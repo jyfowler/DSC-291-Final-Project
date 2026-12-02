@@ -1,0 +1,3 @@
+[submodule "external/actionable-recourse"]
+	path = external/actionable-recourse
+	url = https://github.com/ustunb/actionable-recourse
