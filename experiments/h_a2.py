@@ -5,7 +5,8 @@ Two ways to change the model, compared at the same operating point (approve the 
   edit:           take the baseline model (L2, C=1) and shrink its immutable-feature weights by a factor
   regularization: refit with a stronger L2 penalty (smaller C)
 For each model we record the test error on the held-out fold and the median cost of recourse
-(maximum percentile shift) over sampled denied people in the training fold.
+(maximum percentile shift) over sampled denied people in the training fold. AUC (cutoff-free) is the
+main accuracy measure; test error at the 30% cutoff is kept as a secondary column.
 
 Run from the project root:  python experiments/h_a2.py      Writes results/h_a2.csv
 """
@@ -17,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import StratifiedKFold
 
 from src.data import load_german
@@ -51,6 +53,7 @@ for fold, (tr, te) in enumerate(StratifiedKFold(10, shuffle=True, random_state=0
     for arm, what, setting, coef, b in models:
         feas, cost, n = recourse_stats(A, Xtr, coef, APPROVE_TOP, n=N_AUDIT, seed=fold)
         rows.append(dict(fold=fold, arm=arm, setting=setting, test_error=test_error(Xte, yte, coef, b),
+                         auc=roc_auc_score(yte, Xte.values @ coef),
                          feasible=feas, median_cost=cost, audited=n,
                          immutable_weight_share=float(np.abs(coef[imm]).sum() / np.abs(coef).sum())))
     print("fold", fold, "done", flush=True)
@@ -58,12 +61,17 @@ for fold, (tr, te) in enumerate(StratifiedKFold(10, shuffle=True, random_state=0
 res = pd.DataFrame(rows)
 res.to_csv("results/h_a2_folds.csv", index=False)
 g = res.groupby(["arm", "setting"], sort=False)
-summ = g.agg(test_error=("test_error", "mean"), test_error_se=("test_error", lambda v: v.std(ddof=1) / np.sqrt(len(v))),
+summ = g.agg(auc=("auc", "mean"), test_error=("test_error", "mean"), test_error_se=("test_error", lambda v: v.std(ddof=1) / np.sqrt(len(v))),
              feasible=("feasible", "mean"), median_cost=("median_cost", "mean"),
              cost_se=("median_cost", lambda v: v.std(ddof=1) / np.sqrt(v.notna().sum())),
              immutable_weight_share=("immutable_weight_share", "mean")).reset_index()
 base_err = summ.loc[summ.arm == "baseline", "test_error"].iloc[0]
 summ["error_change"] = summ.test_error - base_err
+# paired AUC change vs the baseline on the same folds (95% CI = 1.96 * standard error)
+bauc = res[res.arm == "baseline"].set_index("fold").auc
+ch = {k: (v.set_index("fold").auc - bauc) for k, v in g}
+summ["auc_change"] = [ch[(a, s)].mean() for a, s in zip(summ.arm, summ.setting)]
+summ["auc_change_ci"] = [1.96 * ch[(a, s)].std(ddof=1) / np.sqrt(len(ch[(a, s)])) for a, s in zip(summ.arm, summ.setting)]
 Path("results").mkdir(exist_ok=True)
 summ.round(4).to_csv("results/h_a2.csv", index=False)
 print(summ.round(3).to_string(index=False))

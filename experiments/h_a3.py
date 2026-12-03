@@ -22,7 +22,7 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import train_test_split
 
-from src.data import load_german, load_givemecredit, thermometer
+from src.data import load_german, load_givemecredit, thermometer, GMC_FIXED
 from src.audit import german_action_set, givemecredit_action_set, IMMUTABLE, GMC_IMMUTABLE
 from src.models import CountNB
 from src.edits import recourse_stats
@@ -66,7 +66,7 @@ rows = run("german", Zg, (y == 1).astype(int), imm_g,
            sizes=[50, 100, 200, 400, 700], seeds=10)
 
 Xm, ym = load_givemecredit()
-Zm, srcm = thermometer(Xm, list(Xm.columns))
+Zm, srcm = thermometer(Xm, list(Xm.columns), fixed=GMC_FIXED)
 imm_m = [i for i, c in enumerate(Zm.columns) if srcm[c] in GMC_IMMUTABLE]
 rows += run("givemecredit", Zm, ym, imm_m,
             lambda: givemecredit_action_set(Zm, immutable=[Zm.columns[i] for i in imm_m]),

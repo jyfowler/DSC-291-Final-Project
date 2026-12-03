@@ -17,7 +17,7 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 
-from src.data import load_german, load_givemecredit, thermometer
+from src.data import load_german, load_givemecredit, thermometer, GMC_FIXED
 from src.audit import german_action_set, givemecredit_action_set, IMMUTABLE, GMC_IMMUTABLE
 from src.models import CountNB
 from src.explain import overlap_table
@@ -39,7 +39,7 @@ def specs(X, y01, enc_cols, immutable_orig):
     Logistic regression uses the original features. Naive Bayes needs count-like features, so it
     uses binary 'x >= threshold' columns (quantile thresholds) for the continuous ones."""
     lr = LogisticRegression(C=0.1, max_iter=5000).fit(X, y01)
-    Z, src = thermometer(X, enc_cols)
+    Z, src = thermometer(X, enc_cols, fixed=GMC_FIXED)
     nb = CountNB(alpha=1.0).fit(Z.values, y01.values)
     imm_nb = [c for c in Z.columns if src[c] in immutable_orig]
     return [
@@ -67,6 +67,8 @@ def run(dataset, X, y01, enc_cols, immutable_orig, make_action_set, approve_top=
                                  centered=center, k=k, people=len(t), flip_size=t.flip_size.mean(),
                                  overlap=t.overlap.mean(), overlap_lo=lo, overlap_hi=hi,
                                  overlap_random=t.overlap_random.mean(),
+                                 n_changes_on=int(t.n_on.sum()), overlap_on=t.hit_on.sum() / max(t.n_on.sum(), 1),
+                                 n_changes_off=int(t.n_off.sum()), overlap_off=t.hit_off.sum() / max(t.n_off.sum(), 1),
                                  immutable_share=t.top_immutable_share.mean(),
                                  immutable_chance=len(imm) / M.shape[1]))
                 print(dataset, model, "centered" if center else "raw", "k=%d" % k, "done", flush=True)

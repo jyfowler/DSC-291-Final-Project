@@ -36,27 +36,42 @@ def load_german():
     return df, X, y
 
 
+DELINQ = ["NumberOfTime30-59DaysPastDueNotWorse", "NumberOfTimes90DaysLate",
+          "NumberOfTime60-89DaysPastDueNotWorse"]
+
+
 def load_givemecredit():
     """Return (X, y) for givemecredit. y is 1 = no serious delinquency (approve), 0 = delinquent."""
     raw = pd.read_csv(DATA_DIR / "givemecredit" / "cs-training.csv", index_col=0)
     y = 1 - raw["SeriousDlqin2yrs"].reset_index(drop=True)
     X = raw.drop(columns="SeriousDlqin2yrs").fillna(0).reset_index(drop=True)
+    # 96 and 98 are special codes (not real counts) in the three delinquency columns. Cap them at the
+    # largest real value in that column so they stay "very delinquent" without being 96 late payments.
+    for c in DELINQ:
+        real_max = X.loc[~X[c].isin([96, 98]), c].max()
+        X[c] = X[c].where(~X[c].isin([96, 98]), real_max)
     return X, y
 
 
-def thermometer(X, cols, n_bins=4):
+def thermometer(X, cols, n_bins=4, fixed=None):
     """Binary 'x >= threshold' columns (quantile thresholds) for the given columns; other columns
-    are kept as they are. Returns (X_encoded, source) where source[new_col] = original column.
+    are kept as they are. fixed={col: [thresholds]} overrides the quantile thresholds for a column. Returns (X_encoded, source) where source[new_col] = original column.
     Naive Bayes needs count-like features, and this keeps 'higher value' meaningful."""
     out, source = {}, {}
     for c in X.columns:
         if c not in cols:
             out[c], source[c] = X[c], c
             continue
-        thr = np.unique(np.quantile(X[c], np.linspace(0, 1, n_bins + 1)[1:-1]))
+        if fixed and c in fixed:       # count features: quartiles are all 0, so use fixed thresholds
+            thr = fixed[c]
+        else:
+            thr = np.unique(np.quantile(X[c], np.linspace(0, 1, n_bins + 1)[1:-1]))
         for t in thr:
             if X[c].min() >= t:        # always true: a constant column carries no information
                 continue
             name = "%s>=%g" % (c, t)
             out[name], source[name] = (X[c] >= t).astype(int), c
     return pd.DataFrame(out), source
+
+
+GMC_FIXED = {c: [1, 2] for c in DELINQ}     # delinquency counts: "at least 1", "at least 2"

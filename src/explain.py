@@ -50,6 +50,10 @@ def overlap_table(X, A, coef, intercept, k=3, n=50, seed=0, center=False, immuta
             "flip_size": len(flip),
             "overlap": len(flip & top) / len(flip),
             "overlap_random": len(flip & rand) / len(flip),
+            # direction split (meaningful for 0/1 features): changes that turn a feature ON (x=0 now)
+            # vs OFF (x=1 now); an explanation built from present features can only show the latter
+            "n_on": sum(1 for j in flip if x[j] == 0), "hit_on": sum(1 for j in flip & top if x[j] == 0),
+            "n_off": sum(1 for j in flip if x[j] != 0), "hit_off": sum(1 for j in flip & top if x[j] != 0),
             "top_has_actionable": bool(top & actionable),
             "top_immutable_share": len(top - actionable) / k,
         })
