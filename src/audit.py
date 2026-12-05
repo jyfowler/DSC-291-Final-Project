@@ -1,4 +1,5 @@
-"""Recourse audit helpers: build the German action set and audit denied people."""
+"""Recourse audit helpers: building the German action set and audit denied people"""
+
 import numpy as np
 
 from src.data import load_german  # also puts the recourse package on sys.path
