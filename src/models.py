@@ -1,9 +1,10 @@
-"""Two-class Naive Bayes with explicit real counts F and virtual counts p (Paper 9, Eq. 3).
+"""Two-class Naive Bayes with explicit real counts F and virtual counts p (Paper 9, Eq. 3)
 
 Pr(w_n | c) = (p_nc + F_nc) / (sum_x p_xc + sum_x F_xc)
+
 Classes are 0 and 1; the score is the log-odds of class 1 over class 0, which is linear:
-    score(x) = x . w + b,  w_n = log Pr(w_n|1) - log Pr(w_n|0),  b = log prior ratio.
-Features must be non-negative counts (one-hot or binned columns).
+    score(x) = x . w + b,  w_n = log Pr(w_n|1) - log Pr(w_n|0),  b = log prior ratio
+Features must be non-negative counts (one-hot or binned columns)
 """
 import numpy as np
 
@@ -21,11 +22,7 @@ class CountNB:
         return self
 
     def add_data(self, Z, y, policy="fixed"):
-        """Add labeled rows.
-        policy='fixed'          keeps p as is.
-        policy='rescale'        scales ALL p so the ratio of sum(p) to sum(F) per class stays constant
-                                (our reading of Paper 9's rescaling rule).
-        policy='rescale_edited' scales only the edited features' p by the same factor."""
+        """labeled rows"""
         Z, y = np.asarray(Z, float), np.asarray(y)
         old_total = self.F.sum(axis=1)
         for c in (0, 1):
@@ -42,14 +39,14 @@ class CountNB:
         return self
 
     def edit(self, feature, cls, new_p):
-        """The simulated user's edit: set the virtual count of one feature in one class."""
+        """The simulated user's edit: set the virtual count of one feature in one class"""
         self.p[cls, feature] = new_p
         return self
 
     def equalize(self, features, iters=50):
-        """The simulated user's edit (as in EluciDebug's Important words bars): make a feature equally
-        likely in both classes by raising the virtual count of the class where it is rarer.
-        Its weight then becomes about 0. Records the features as edited."""
+        """The simulated user's edit (EluciDebug's): make a feature equally
+        likely in both classes by raising the virtual count of the class where it is rarer
+        Its weight then becomes about 0. Records the features as edited"""
         features = list(features)
         for _ in range(iters):
             tot = self.p + self.F
