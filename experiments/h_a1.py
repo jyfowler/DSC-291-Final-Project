@@ -1,11 +1,13 @@
-"""H-A1: do Paper 9-style top-k explanations overlap with minimum-cost flipsets?
+"""
+H-A1
 
-Datasets: German credit (main) and givemecredit (extension).
-Models:   logistic regression (L2) and Naive Bayes with explicit real/virtual counts (CountNB).
-Headline setting for the paper: centered explanation, k = 3.  Everything else is a sensitivity check.
+Question : do Paper 9-style top-k explanations overlap with minimum-cost flipsets?
 
-Run from the project root:  python experiments/h_a1.py
-Writes results/h_a1.csv
+Datasets: German credit (main) and givemecredit (extension)
+Models:   logistic regression (L2) and Naive Bayes with explicit real/virtual counts (CountNB)
+
+- centered explanation, k = 3
+- everything else is a sensitivity check
 """
 import sys
 from pathlib import Path
@@ -27,7 +29,7 @@ KS = (1, 3, 5)
 
 
 def boot_ci(v, n_boot=2000, seed=0):
-    """95% bootstrap confidence interval for the mean, resampling people."""
+    """95% bootstrap confidence interval for the mean, resampling people"""
     rng = np.random.RandomState(seed)
     v = np.asarray(v, float)
     means = [rng.choice(v, size=len(v), replace=True).mean() for _ in range(n_boot)]
@@ -35,9 +37,6 @@ def boot_ci(v, n_boot=2000, seed=0):
 
 
 def specs(X, y01, enc_cols, immutable_orig):
-    """Models to compare: (name, feature matrix, coef, intercept, immutable columns, AUC).
-    Logistic regression uses the original features. Naive Bayes needs count-like features, so it
-    uses binary 'x >= threshold' columns (quantile thresholds) for the continuous ones."""
     lr = LogisticRegression(C=0.1, max_iter=5000).fit(X, y01)
     Z, src = thermometer(X, enc_cols, fixed=GMC_FIXED)
     nb = CountNB(alpha=1.0).fit(Z.values, y01.values)
