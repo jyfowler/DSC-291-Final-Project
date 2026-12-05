@@ -1,4 +1,4 @@
-"""Smoke tests. Run from the project root:  python -m pytest tests -q"""
+"""Smoke tests"""
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.naive_bayes import MultinomialNB
