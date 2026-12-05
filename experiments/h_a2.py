@@ -1,16 +1,8 @@
-"""H-A2: does editing the weights of immutable features lower the cost of recourse with a smaller
-loss in accuracy than changing the regularization penalty?   (German credit, 10-fold CV)
+"""
+H-A2
 
-Two ways to change the model:
-  edit:           take the baseline model (L2, C=1) and shrink its immutable-feature weights by a factor;
-                  the intercept is re-set so the share of approved training people stays the same as the baseline's
-  regularization: refit with a stronger L2 penalty (smaller C), using the refit model's own intercept
-Accuracy is measured by AUC on the held-out fold (cutoff-free, the main measure). Test error uses each
-model's own intercept as described above, so it is a secondary column, not a fixed 30% cutoff.
-Cost of recourse: the median maximum percentile shift over sampled denied people in the training fold,
-where "denied" means outside the top 30% of scores (APPROVE_TOP).
-
-Run from the project root:  python experiments/h_a2.py      Writes results/h_a2.csv
+Question : does editing the weights of immutable features lower the cost of recourse with a smaller
+loss in accuracy than changing the regularization penalty?
 """
 import sys
 from pathlib import Path
