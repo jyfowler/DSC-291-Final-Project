@@ -1,16 +1,7 @@
-"""H-A3: does a virtual-count edit persist as real counts grow?
+"""
+H-A3
 
-A simulated user edits the Naive Bayes virtual counts p of the immutable features (making them equally
-likely in both classes, so their weights are about 0) after seeing n0 labeled examples. We then add labeled
-data in steps and track the model under four policies:
-  no_edit            never edited (reference)
-  edit_fixed         edited, p never changes                        (Paper 9's problem)
-  edit_rescale_all   edited, ALL p rescaled so sum(p)/sum(F) stays constant (Paper 9's rule, literal)
-  edit_rescale_edited edited, only the edited features' p rescaled        (variant)
-At each size we record: share of |weight| on immutable features, held-out AUC, and recourse
-(feasibility and median cost for sampled denied held-out people, approving the top 30% of scores).
-
-Run from the project root:  python experiments/h_a3.py      Writes results/h_a3.csv, results/h_a3_summary.csv
+Question : does a virtual-count edit persist as real counts grow?
 """
 import sys
 from pathlib import Path
