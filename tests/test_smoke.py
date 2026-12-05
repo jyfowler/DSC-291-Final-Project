@@ -43,8 +43,8 @@ def test_countnb_matches_sklearn_and_edit_is_local():
     class0_before = nb._log_prob()[0].copy()
     w_before = nb.weights[0]
     nb.edit(feature=0, cls=1, new_p=50.0)
-    assert np.allclose(nb._log_prob()[0], class0_before)   # class 0 untouched
-    assert nb.weights[0] > w_before                         # more virtual evidence for class 1
+    assert np.allclose(nb._log_prob()[0], class0_before)   
+    assert nb.weights[0] > w_before                        
 
 
 def test_countnb_rescale_keeps_p_to_F_ratio():
@@ -87,7 +87,7 @@ def test_edit_helpers():
     from src.edits import edit_immutable, match_rate
     coef = np.array([1.0, -2.0, 3.0])
     assert np.allclose(edit_immutable(coef, [0, 2], 0.5), [0.5, -2.0, 1.5])
-    assert np.allclose(coef, [1.0, -2.0, 3.0])                       # original untouched
+    assert np.allclose(coef, [1.0, -2.0, 3.0])                   
     X = np.random.RandomState(0).randn(1000, 3)
     b = match_rate(X, coef, 0.3)
     assert abs(((X @ coef + b) > 0).mean() - 0.3) < 0.01
@@ -99,10 +99,10 @@ def test_countnb_equalize_and_policies():
     Z, t = X.values, (y == 1).astype(int).values
     nb = CountNB().fit(Z[:200], t[:200])
     feats = [0, 1, 2]
-    assert np.abs(nb.weights[feats]).max() > 0.05                     # there is something to edit
+    assert np.abs(nb.weights[feats]).max() > 0.05                  
     nb.equalize(feats)
-    assert np.abs(nb.weights[feats]).max() < 0.02                     # edited weights are about 0
+    assert np.abs(nb.weights[feats]).max() < 0.02                    
     fixed, resc = CountNB().fit(Z[:200], t[:200]).equalize(feats), CountNB().fit(Z[:200], t[:200]).equalize(feats)
     fixed.add_data(Z[200:900], t[200:900], policy="fixed")
     resc.add_data(Z[200:900], t[200:900], policy="rescale_edited")
-    assert np.abs(resc.weights[feats]).max() < np.abs(fixed.weights[feats]).max()   # rescaling keeps the edit
+    assert np.abs(resc.weights[feats]).max() < np.abs(fixed.weights[feats]).max()  
